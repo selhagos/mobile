@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "145478960993",
+    "project_id": "mobile-51353",
+    "storage_bucket": "mobile-51353.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:145478960993:android:b21bbdbe6fb85fe68ca720",
+        "android_client_info": {
+          "package_name": "com.example.mamhas"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCkqhL28K4WbsH23cI4AlN6YR7VF34QcaQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
