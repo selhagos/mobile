@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/user_service.dart';
+import '../user_management/user_detail_page.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -144,6 +145,7 @@ class _DashboardContent extends StatelessWidget {
                 shrinkWrap: true,
                 crossAxisSpacing: 16,
                 mainAxisSpacing: 16,
+                childAspectRatio: 1.2, // Increased aspect ratio for better fit
                 children: [
                   _StatCard(
                     title: 'Total Mothers',
@@ -205,23 +207,31 @@ class _StatCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min, // FIX: Use min instead of max
           children: [
-            Icon(icon, size: 40, color: color),
+            Icon(icon, size: 28, color: color), // Reduced icon size
             const SizedBox(height: 8),
-            Text(
-              count,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.bold,
-                  ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                count,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 20, // Reduced font size
+                    ),
+              ),
             ),
             const SizedBox(height: 4),
             Text(
               title,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w500,
+                    fontSize: 12, // Reduced font size
                   ),
               textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis, // Prevent text overflow
             ),
           ],
         ),
@@ -230,12 +240,20 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-// ==================== USERS CONTENT ====================
+// ==================== ENHANCED USERS CONTENT ====================
 
-class _UsersContent extends StatelessWidget {
+class _UsersContent extends StatefulWidget {
   final UserService userService;
 
   const _UsersContent({required this.userService});
+
+  @override
+  State<_UsersContent> createState() => _UsersContentState();
+}
+
+class _UsersContentState extends State<_UsersContent> {
+  String _filterRole = 'all';
+  String _searchQuery = '';
 
   @override
   Widget build(BuildContext context) {
@@ -251,7 +269,11 @@ class _UsersContent extends StatelessWidget {
                 ),
           ),
           const SizedBox(height: 20),
-          Row(
+
+          // Registration Buttons
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
             children: [
               ElevatedButton.icon(
                 onPressed: () => context.push('/physician-register'),
@@ -262,7 +284,6 @@ class _UsersContent extends StatelessWidget {
                   foregroundColor: Colors.white,
                 ),
               ),
-              const SizedBox(width: 12),
               ElevatedButton.icon(
                 onPressed: () => context.push('/fpworker-register'),
                 icon: const Icon(Icons.add),
@@ -275,9 +296,60 @@ class _UsersContent extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
+
+          // Search and Filter
+          Column(
+            children: [
+              TextField(
+                decoration: InputDecoration(
+                  labelText: 'Search users...',
+                  prefixIcon: const Icon(Icons.search),
+                  border: const OutlineInputBorder(),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  isDense: true,
+                ),
+                onChanged: (value) {
+                  setState(() {
+                    _searchQuery = value.toLowerCase();
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                child: DropdownButtonFormField<String>(
+                  value: _filterRole,
+                  isExpanded: true, // FIX: Prevent overflow
+                  decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    isDense: true,
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'all', child: Text('All Roles')),
+                    DropdownMenuItem(value: 'mother', child: Text('Mothers')),
+                    DropdownMenuItem(
+                        value: 'physician', child: Text('Physicians')),
+                    DropdownMenuItem(
+                        value: 'fpworker', child: Text('FP Workers')),
+                    DropdownMenuItem(value: 'admin', child: Text('Admins')),
+                  ],
+                  onChanged: (value) {
+                    setState(() {
+                      _filterRole = value!;
+                    });
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          // Users List
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: userService.getAllUsers(),
+              future: widget.userService.getAllUsers(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -314,12 +386,33 @@ class _UsersContent extends StatelessWidget {
                   );
                 }
 
-                final users = snapshot.data!;
+                // Filter users
+                List<Map<String, dynamic>> users = snapshot.data!;
+                if (_filterRole != 'all') {
+                  users = users
+                      .where((user) => user['role'] == _filterRole)
+                      .toList();
+                }
+                if (_searchQuery.isNotEmpty) {
+                  users = users.where((user) {
+                    final name =
+                        user['fullName']?.toString().toLowerCase() ?? '';
+                    final email = user['email']?.toString().toLowerCase() ?? '';
+                    final role = user['role']?.toString().toLowerCase() ?? '';
+                    return name.contains(_searchQuery) ||
+                        email.contains(_searchQuery) ||
+                        role.contains(_searchQuery);
+                  }).toList();
+                }
+
                 return ListView.builder(
                   itemCount: users.length,
                   itemBuilder: (context, index) {
                     final user = users[index];
-                    return _UserTile(user: user);
+                    return _UserTile(
+                      user: user,
+                      onDelete: () => _showDeleteDialog(context, user),
+                    );
                   },
                 );
               },
@@ -329,12 +422,74 @@ class _UsersContent extends StatelessWidget {
       ),
     );
   }
+
+  void _showDeleteDialog(BuildContext context, Map<String, dynamic> user) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Delete User'),
+          content: Text(
+            'Are you sure you want to delete ${user['fullName']} (${user['email']})? This action cannot be undone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () async {
+                Navigator.of(context).pop();
+                await _deleteUser(user);
+              },
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _deleteUser(Map<String, dynamic> user) async {
+    try {
+      await widget.userService
+          .deleteUser(user['id'], user['collection'], user['email']);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('User ${user['fullName']} deleted successfully'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      setState(() {}); // Refresh the list
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error deleting user: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
 }
+
+// ==================== ENHANCED USER TILE ====================
 
 class _UserTile extends StatelessWidget {
   final Map<String, dynamic> user;
+  final VoidCallback onDelete;
 
-  const _UserTile({required this.user});
+  const _UserTile({required this.user, required this.onDelete});
+
+  // Safe navigation method using path parameters
+  void _navigateToUserDetails(BuildContext context, Map<String, dynamic> user) {
+    final userId = user['id']?.toString() ?? '';
+    final collection = user['collection']?.toString() ?? '';
+
+    context.push(
+      '/user-details/$userId/$collection',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -342,6 +497,8 @@ class _UserTile extends StatelessWidget {
     final role = user['role'] ?? 'Unknown';
     final email = user['email'] ?? 'No email';
     final isActive = user['isActive'] ?? true;
+    final assignedPhysician = user['assignedPhysician'];
+    final assignedFPWorker = user['assignedFPWorker'];
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -353,12 +510,93 @@ class _UserTile extends StatelessWidget {
             style: const TextStyle(color: Colors.white),
           ),
         ),
-        title: Text(name),
-        subtitle: Text('${role.toUpperCase()} • $email'),
-        trailing: Icon(
-          isActive ? Icons.check_circle : Icons.remove_circle,
-          color: isActive ? Colors.green : Colors.grey,
+        title: Text(
+          name,
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
         ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${role.toUpperCase()} • $email',
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+            ),
+            if (role == 'mother') ...[
+              if (assignedPhysician != null && assignedPhysician.isNotEmpty)
+                FutureBuilder<String>(
+                  future: UserService().getPhysicianName(assignedPhysician),
+                  builder: (context, snapshot) {
+                    return Text(
+                      'Physician: ${snapshot.data ?? 'Loading...'}',
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    );
+                  },
+                ),
+              if (assignedFPWorker != null && assignedFPWorker.isNotEmpty)
+                FutureBuilder<String>(
+                  future: UserService().getFPWorkerName(assignedFPWorker),
+                  builder: (context, snapshot) {
+                    return Text(
+                      'FP Worker: ${snapshot.data ?? 'Loading...'}',
+                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    );
+                  },
+                ),
+            ],
+          ],
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isActive ? Icons.check_circle : Icons.remove_circle,
+              color: isActive ? Colors.green : Colors.grey,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.more_vert, size: 20),
+              onSelected: (value) {
+                if (value == 'view') {
+                  _navigateToUserDetails(context, user);
+                } else if (value == 'delete') {
+                  onDelete();
+                }
+              },
+              itemBuilder: (BuildContext context) => [
+                const PopupMenuItem<String>(
+                  value: 'view',
+                  child: Row(
+                    children: [
+                      Icon(Icons.visibility, color: Colors.blue, size: 20),
+                      SizedBox(width: 8),
+                      Text('View Details'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete, color: Colors.red, size: 20),
+                      SizedBox(width: 8),
+                      Text('Delete User'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        onTap: () {
+          _navigateToUserDetails(context, user);
+        },
       ),
     );
   }
@@ -515,75 +753,73 @@ class _AssignmentTileState extends State<_AssignmentTile> {
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                     ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            Row(
+            Column(
               children: [
-                Expanded(
-                  child: _AssignmentDropdown(
-                    label: 'Physician',
-                    currentId: _selectedPhysician,
-                    onAssign: (physicianId) async {
-                      setState(() => _selectedPhysician = physicianId);
-                      if (physicianId.isNotEmpty) {
-                        try {
-                          await widget.userService.assignPhysicianToMother(
-                            widget.motherId,
-                            physicianId,
-                          );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Physician assigned successfully'),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
-                        } catch (e) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Error: ${e.toString()}'),
-                              backgroundColor: Colors.red,
-                            ),
-                          );
-                        }
+                _AssignmentDropdown(
+                  label: 'Physician',
+                  currentId: _selectedPhysician,
+                  onAssign: (physicianId) async {
+                    setState(() => _selectedPhysician = physicianId);
+                    if (physicianId.isNotEmpty) {
+                      try {
+                        await widget.userService.assignPhysicianToMother(
+                          widget.motherId,
+                          physicianId,
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Physician assigned successfully'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                      } catch (e) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Error: ${e.toString()}'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
                       }
-                    },
-                    stream: widget.userService.getPhysicians(),
-                  ),
+                    }
+                  },
+                  stream: widget.userService.getPhysicians(),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _AssignmentDropdown(
-                    label: 'FP Worker',
-                    currentId: _selectedFPWorker,
-                    onAssign: (fpWorkerId) async {
-                      setState(() => _selectedFPWorker = fpWorkerId);
-                      if (fpWorkerId.isNotEmpty) {
-                        try {
-                          await widget.userService.assignFPWorkerToMother(
-                            widget.motherId,
-                            fpWorkerId,
-                          );
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('FP Worker assigned successfully'),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
-                        } catch (e) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Error: ${e.toString()}'),
-                              backgroundColor: Colors.red,
-                            ),
-                          );
-                        }
+                const SizedBox(height: 12),
+                _AssignmentDropdown(
+                  label: 'FP Worker',
+                  currentId: _selectedFPWorker,
+                  onAssign: (fpWorkerId) async {
+                    setState(() => _selectedFPWorker = fpWorkerId);
+                    if (fpWorkerId.isNotEmpty) {
+                      try {
+                        await widget.userService.assignFPWorkerToMother(
+                          widget.motherId,
+                          fpWorkerId,
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('FP Worker assigned successfully'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                      } catch (e) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Error: ${e.toString()}'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
                       }
-                    },
-                    stream: widget.userService.getFPWorkers(),
-                  ),
+                    }
+                  },
+                  stream: widget.userService.getFPWorkers(),
                 ),
               ],
             ),
@@ -620,6 +856,7 @@ class _AssignmentDropdown extends StatelessWidget {
             decoration: InputDecoration(
               labelText: 'Loading $label...',
               border: const OutlineInputBorder(),
+              isDense: true,
             ),
             enabled: false,
           );
@@ -631,6 +868,7 @@ class _AssignmentDropdown extends StatelessWidget {
             decoration: InputDecoration(
               labelText: 'Error loading $label',
               border: const OutlineInputBorder(),
+              isDense: true,
             ),
             enabled: false,
           );
@@ -642,6 +880,7 @@ class _AssignmentDropdown extends StatelessWidget {
             decoration: InputDecoration(
               labelText: 'No $label available',
               border: const OutlineInputBorder(),
+              isDense: true,
             ),
             enabled: false,
           );
@@ -651,9 +890,13 @@ class _AssignmentDropdown extends StatelessWidget {
 
         return DropdownButtonFormField<String>(
           value: currentId?.isEmpty ?? true ? null : currentId,
+          isExpanded: true, // FIX: Prevent overflow
           decoration: InputDecoration(
             labelText: label,
             border: const OutlineInputBorder(),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            isDense: true,
           ),
           items: [
             const DropdownMenuItem<String>(
@@ -665,7 +908,10 @@ class _AssignmentDropdown extends StatelessWidget {
               final name = data['fullName'] ?? 'Unknown';
               return DropdownMenuItem<String>(
                 value: doc.id,
-                child: Text(name),
+                child: Text(
+                  name,
+                  overflow: TextOverflow.ellipsis,
+                ),
               );
             }).toList(),
           ],
@@ -680,7 +926,7 @@ class _AssignmentDropdown extends StatelessWidget {
   }
 }
 
-// ==================== ALERTS CONTENT ====================
+// ==================== ENHANCED ALERTS CONTENT ====================
 
 class _AlertsContent extends StatelessWidget {
   final UserService userService;
@@ -702,8 +948,8 @@ class _AlertsContent extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: userService.getAlerts(),
+            child: StreamBuilder<List<Map<String, dynamic>>>(
+              stream: userService.getAlertsWithMotherNames(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -726,7 +972,7 @@ class _AlertsContent extends StatelessWidget {
                   );
                 }
 
-                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                if (!snapshot.hasData || snapshot.data!.isEmpty) {
                   return const Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -740,18 +986,19 @@ class _AlertsContent extends StatelessWidget {
                   );
                 }
 
+                final alerts = snapshot.data!;
                 return ListView.builder(
-                  itemCount: snapshot.data!.docs.length,
+                  itemCount: alerts.length,
                   itemBuilder: (context, index) {
-                    final alert = snapshot.data!.docs[index];
-                    final data = alert.data() as Map<String, dynamic>;
+                    final alert = alerts[index];
                     return _AlertTile(
-                      alertId: alert.id,
-                      message: data['message'] ?? 'Unknown alert',
-                      severity: data['severity'] ?? 'Normal',
-                      isResolved: data['isResolved'] ?? false,
+                      alertId: alert['id'],
+                      message: alert['message'] ?? 'Unknown alert',
+                      severity: alert['severity'] ?? 'Normal',
+                      isResolved: alert['isResolved'] ?? false,
+                      motherName: alert['motherName'] ?? 'Unknown Mother',
                       onResolve: () {
-                        userService.resolveAlert(alert.id);
+                        userService.resolveAlert(alert['id']);
                       },
                     );
                   },
@@ -770,6 +1017,7 @@ class _AlertTile extends StatelessWidget {
   final String message;
   final String severity;
   final bool isResolved;
+  final String motherName;
   final VoidCallback onResolve;
 
   const _AlertTile({
@@ -777,6 +1025,7 @@ class _AlertTile extends StatelessWidget {
     required this.message,
     required this.severity,
     required this.isResolved,
+    required this.motherName,
     required this.onResolve,
   });
 
@@ -784,15 +1033,43 @@ class _AlertTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
+      color: isResolved ? Colors.grey[100] : _getAlertColor(severity),
       child: ListTile(
         leading: Icon(
           Icons.warning,
-          color: isResolved
-              ? Colors.grey
-              : (severity == 'Critical' ? Colors.red : Colors.orange),
+          color: isResolved ? Colors.grey : _getSeverityColor(severity),
         ),
-        title: Text(message),
-        subtitle: Text('Severity: $severity'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              message,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: isResolved ? Colors.grey : Colors.black,
+              ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'From: $motherName',
+              style: TextStyle(
+                fontSize: 14,
+                color: isResolved ? Colors.grey : Colors.blue[700],
+                fontWeight: FontWeight.w500,
+              ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+            ),
+          ],
+        ),
+        subtitle: Text(
+          'Severity: $severity',
+          style: TextStyle(
+            color: isResolved ? Colors.grey : _getSeverityColor(severity),
+          ),
+        ),
         trailing: isResolved
             ? const Chip(
                 label: Text('Resolved'),
@@ -804,11 +1081,39 @@ class _AlertTile extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.green,
                   foregroundColor: Colors.white,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
                 child: const Text('Resolve'),
               ),
       ),
     );
+  }
+
+  Color _getSeverityColor(String severity) {
+    switch (severity.toLowerCase()) {
+      case 'critical':
+        return Colors.red;
+      case 'high':
+        return Colors.orange;
+      case 'medium':
+        return Colors.yellow[700]!;
+      default:
+        return Colors.blue;
+    }
+  }
+
+  Color? _getAlertColor(String severity) {
+    switch (severity.toLowerCase()) {
+      case 'critical':
+        return Colors.red[50];
+      case 'high':
+        return Colors.orange[50];
+      case 'medium':
+        return Colors.yellow[50];
+      default:
+        return Colors.blue[50];
+    }
   }
 }
 

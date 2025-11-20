@@ -63,10 +63,12 @@ class HomePage extends StatelessWidget {
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
-                      Icon(
-                        Icons.favorite,
-                        size: 60,
-                        color: Colors.green[700],
+                      // Add logo to logged-in view
+                      Image.asset(
+                        'lib/assets/image.JPG',
+                        height: 60,
+                        width: 60,
+                        fit: BoxFit.contain,
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -165,12 +167,15 @@ class HomePage extends StatelessWidget {
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
-                      Icon(
-                        Icons.favorite,
-                        size: 60,
-                        color: Colors.green[700],
+                      // YOUR LOGO IMAGE
+                      Image.asset(
+                        'lib/assets/image.JPG',
+                        height: 80,
+                        width: 80,
+                        fit: BoxFit.contain,
                       ),
                       const SizedBox(height: 16),
+                      // HEART ICON REMOVED FROM HERE
                       Text(
                         'MAMHAS',
                         style:
@@ -246,55 +251,7 @@ class HomePage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 40),
-                // Registration Section
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Column(
-                    children: [
-                      Text(
-                        'New to MAMHAS?',
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  color: Colors.grey[700],
-                                  fontWeight: FontWeight.bold,
-                                ),
-                      ),
-                      const SizedBox(height: 16),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: [
-                          OutlinedButton(
-                            onPressed: () => context.push('/mother-register'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.pink,
-                              side: const BorderSide(color: Colors.pink),
-                            ),
-                            child: const Text('Mother Registration'),
-                          ),
-                          OutlinedButton(
-                            onPressed: () =>
-                                context.push('/physician-register'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.blue,
-                              side: const BorderSide(color: Colors.blue),
-                            ),
-                            child: const Text('Physician Registration'),
-                          ),
-                          OutlinedButton(
-                            onPressed: () => context.push('/fpworker-register'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.orange,
-                              side: const BorderSide(color: Colors.orange),
-                            ),
-                            child: const Text('FP Worker Registration'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 40),
+                // Removed the "New to MAMHAS?" registration section
               ],
             ),
           ),

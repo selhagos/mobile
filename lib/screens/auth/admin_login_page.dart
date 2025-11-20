@@ -21,7 +21,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   @override
   void initState() {
     super.initState();
-    // Pre-fill for testing (remove in production)
+    // Pre-fill for testing
     _emailController.text = 'admin@mamhas.com';
     _passwordController.text = 'Admin123!';
   }
@@ -53,10 +53,8 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
       print('✅ Admin login successful');
 
-      // Check if user is actually admin before navigating
       if (authProvider.isAdmin) {
         if (mounted) {
-          // Use go() to replace the entire navigation stack
           context.go('/admin-dashboard');
         }
       } else {
@@ -71,6 +69,33 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
       if (mounted) {
         setState(() => _isLoading = false);
       }
+    }
+  }
+
+  Future<void> _setupAdminUser() async {
+    setState(() => _isLoading = true);
+    try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      await authProvider.createAdminUserIfNotExists();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Admin user setup completed! Try logging in now.'),
+          backgroundColor: Colors.green,
+          duration: Duration(seconds: 3),
+        ),
+      );
+
+      print('✅ Admin user setup completed successfully');
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error setting up admin: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      setState(() => _isLoading = false);
     }
   }
 
@@ -92,6 +117,8 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
     } else if (errorString.contains('admin') ||
         errorString.contains('privileges')) {
       return 'Access denied: Administrator privileges required.';
+    } else if (errorString.contains('profile not found')) {
+      return 'Admin profile not found. Please setup admin user first.';
     } else {
       return 'Login failed. Please check your credentials and try again.';
     }
@@ -336,6 +363,37 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                       ),
                     ),
 
+                    const SizedBox(height: 16),
+
+                    // Setup Admin button
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: _isLoading ? null : _setupAdminUser,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          side: const BorderSide(color: Colors.purple),
+                        ),
+                        child: _isLoading
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.purple),
+                                ),
+                              )
+                            : const Text(
+                                'Setup Admin User (First Time)',
+                                style: TextStyle(color: Colors.purple),
+                              ),
+                      ),
+                    ),
+
                     const SizedBox(height: 20),
 
                     // Admin note
@@ -381,34 +439,84 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
                     const SizedBox(height: 20),
 
-                    // Development note (remove in production)
-                    if (_emailController.text.isNotEmpty &&
-                        _passwordController.text.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.orange.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(8),
-                          border:
-                              Border.all(color: Colors.orange.withOpacity(0.3)),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.developer_mode,
-                                color: Colors.orange, size: 16),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Development mode: Credentials pre-filled',
+                    // Development note
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border:
+                            Border.all(color: Colors.orange.withOpacity(0.3)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.developer_mode,
+                              color: Colors.orange, size: 16),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Pre-filled for testing: admin@mamhas.com / Admin123!',
+                              style: TextStyle(
+                                color: Colors.orange[800],
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // Debug info section (simplified)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.grey[100],
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey[300]!),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.info,
+                                  color: Colors.grey[600], size: 16),
+                              const SizedBox(width: 8),
+                              Text(
+                                'System Information',
                                 style: TextStyle(
-                                  color: Colors.orange[800],
+                                  color: Colors.grey[700],
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 12,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Consumer<AuthProvider>(
+                            builder: (context, authProvider, child) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Admin Status: ${authProvider.isAdmin ? 'Authenticated' : 'Not Authenticated'}',
+                                    style: const TextStyle(
+                                        fontSize: 10, color: Colors.grey),
+                                  ),
+                                  Text(
+                                    'User ID: ${authProvider.userId ?? 'Not logged in'}',
+                                    style: const TextStyle(
+                                        fontSize: 10, color: Colors.grey),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
                       ),
+                    ),
                   ],
                 ),
               ),
